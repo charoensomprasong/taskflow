@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>TaskFlow — จัดการงานทีมของคุณ</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* ============ TOKENS ============ */
+:root{
+  --primary:#4F46E5;
+  --primary-dark:#3730A3;
+  --primary-light:#EEF2FF;
+  --accent:#06B6D4;
+  --success:#10B981;
+  --warning:#F59E0B;
+  --danger:#EF4444;
+  --bg:#F8FAFC;
+  --surface:#FFFFFF;
+  --border:#E2E8F0;
+  --text:#1E293B;
+  --text-muted:#64748B;
+  --radius:12px;
+  --shadow:0 1px 3px rgba(15,23,42,.08), 0 1px 2px rgba(15,23,42,.04);
+  --shadow-lg:0 10px 25px rgba(15,23,42,.12);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{
+  font-family:Tahoma,'Leelawadee UI','Segoe UI',Geneva,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  -webkit-font-smoothing:antialiased;
+}
+button,input,select,textarea{font-family:inherit;font-size:14px;}
+a{color:inherit;text-decoration:none;}
+::-webkit-scrollbar{height:8px;width:8px;}
+::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:8px;}
+
+/* ============ LOGIN SCREEN ============ */
+#authScreen{
+  min-height:100vh;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,#4F46E5 0%,#06B6D4 100%);
+  padding:20px;
+}
+.auth-card{
+  background:var(--surface);border-radius:20px;box-shadow:var(--shadow-lg);
+  width:100%;max-width:400px;padding:36px 32px;
+}
+.auth-logo{
+  display:flex;align-items:center;gap:10px;margin-bottom:6px;
+}
+.auth-logo .dot{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--primary),var(--accent));
+  display:flex;align-items:center;justify-content:center;color:#fff;font-weight:bold;font-size:18px;}
+.auth-logo span{font-size:20px;font-weight:bold;letter-spacing:-.3px;}
+.auth-card h2{font-size:15px;color:var(--text-muted);font-weight:normal;margin-bottom:24px;}
+.field{margin-bottom:16px;}
+.field label{display:block;font-size:13px;color:var(--text-muted);margin-bottom:6px;}
+.field input{
+  width:100%;padding:11px 14px;border:1.5px solid var(--border);border-radius:10px;
+  transition:border-color .15s;
+}
+.field input:focus{outline:none;border-color:var(--primary);}
+.btn{
+  border:none;border-radius:10px;padding:11px 20px;font-weight:bold;cursor:pointer;
+  transition:transform .1s, box-shadow .15s; font-size:14px;
+}
+.btn:active{transform:scale(.98);}
+.btn-primary{background:var(--primary);color:#fff;width:100%;}
+.btn-primary:hover{background:var(--primary-dark);}
+.btn-outline{background:#fff;border:1.5px solid var(--border);color:var(--text);}
+.btn-outline:hover{border-color:var(--primary);color:var(--primary);}
+.btn-sm{padding:7px 14px;font-size:13px;border-radius:8px;}
+.auth-switch{text-align:center;margin-top:18px;font-size:13px;color:var(--text-muted);}
+.auth-switch a{color:var(--primary);font-weight:bold;cursor:pointer;}
+.auth-error{background:#FEF2F2;color:var(--danger);padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:14px;display:none;}
+.auth-hint{background:var(--primary-light);color:var(--primary-dark);padding:10px 14px;border-radius:8px;font-size:12px;margin-top:16px;line-height:1.6;}
+
+/* ============ APP SHELL ============ */
+#app{display:none;min-height:100vh;}
+.shell{display:flex;min-height:100vh;}
+
+/* Sidebar */
+.sidebar{
+  width:230px;background:var(--surface);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;padding:20px 14px;flex-shrink:0;
+  position:sticky;top:0;height:100vh;
+}
+.brand{display:flex;align-items:center;gap:10px;padding:6px 8px 20px;}
+.brand .dot{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--primary),var(--accent));
+  display:flex;align-items:center;justify-content:center;color:#fff;font-weight:bold;font-size:15px;flex-shrink:0;}
+.brand span{font-size:18px;font-weight:bold;}
+.nav-item{
+  display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;
+  color:var(--text-muted);font-size:14px;font-weight:bold;cursor:pointer;margin-bottom:2px;
+  transition:background .15s,color .15s;
+}
+.nav-item:hover{background:var(--primary-light);color:var(--primary);}
+.nav-item.active{background:var(--primary);color:#fff;}
+.nav-item .ic{width:18px;text-align:center;flex-shrink:0;}
+.nav-section{font-size:11px;color:#94A3B8;text-transform:uppercase;letter-spacing:.5px;margin:18px 8px 8px;font-weight:bold;}
+.board-pill{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;font-size:13px;color:var(--text-muted);cursor:pointer;}
+.board-pill:hover{background:var(--bg);}
+.board-pill.active{background:var(--primary-light);color:var(--primary);font-weight:bold;}
+.board-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.sidebar-footer{margin-top:auto;padding-top:14px;border-top:1px solid var(--border);}
+.user-chip{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;cursor:pointer;}
+.user-chip:hover{background:var(--bg);}
+.avatar{width:34px;height:34px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:13px;flex-shrink:0;}
+.user-chip .info{overflow:hidden;}
+.user-chip .name{font-size:13px;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.user-chip .role{font-size:11px;color:var(--text-muted);}
+
+/* Main */
+.main{flex:1;min-width:0;display:flex;flex-direction:column;}
+.topbar{
+  background:var(--surface);border-bottom:1px solid var(--border);padding:16px 28px;
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+}
+.topbar h1{font-size:20px;}
+.topbar .sub{font-size:13px;color:var(--text-muted);margin-top:2px;}
+.hamburger{display:none;background:none;border:none;font-size:20px;cursor:pointer;color:var(--text);}
+.content{padding:24px 28px;flex:1;overflow-x:hidden;}
+
+/* Dashboard */
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--shadow);}
+.stat-card .label{font-size:12px;color:var(--text-muted);font-weight:bold;text-transform:uppercase;letter-spacing:.4px;}
+.stat-card .value{font-size:28px;font-weight:bold;margin-top:6px;}
+.stat-card.c1 .value{color:var(--primary);}
+.stat-card.c2 .value{color:var(--success);}
+.stat-card.c3 .value{color:var(--warning);}
+.stat-card.c4 .value{color:var(--danger);}
+.dash-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:20px;}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);}
+.panel h3{font-size:15px;margin-bottom:14px;}
+.due-item{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);font-size:13px;}
+.due-item:last-child{border-bottom:none;}
+.badge{padding:3px 9px;border-radius:20px;font-size:11px;font-weight:bold;}
+.badge-todo{background:#F1F5F9;color:#475569;}
+.badge-progress{background:#DBEAFE;color:#1D4ED8;}
+.badge-review{background:#FEF3C7;color:#B45309;}
+.badge-done{background:#D1FAE5;color:#047857;}
+.badge-high{background:#FEE2E2;color:#B91C1C;}
+.badge-normal{background:#E0E7FF;color:#4338CA;}
+.badge-low{background:#F1F5F9;color:#64748B;}
+
+/* Boards grid */
+.boards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;}
+.board-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);cursor:pointer;transition:transform .12s,box-shadow .12s;}
+.board-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg);}
+.board-card .bicon{width:40px;height:40px;border-radius:10px;background:var(--primary-light);color:var(--primary);display:flex;align-items:center;justify-content:center;font-size:18px;margin-bottom:12px;}
+.board-card h4{font-size:15px;margin-bottom:4px;}
+.board-card p{font-size:12px;color:var(--text-muted);}
+.board-card.new{border:2px dashed var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--text-muted);min-height:120px;}
+.board-card.new:hover{border-color:var(--primary);color:var(--primary);}
+
+/* Kanban */
+.kanban-toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px;}
+.kanban{display:flex;gap:16px;overflow-x:auto;padding-bottom:12px;align-items:flex-start;}
+.kanban-col{background:#F1F5F9;border-radius:var(--radius);min-width:270px;width:270px;flex-shrink:0;padding:12px;min-height:200px;}
+.kanban-col.drag-over{background:var(--primary-light);outline:2px dashed var(--primary);}
+.kanban-col h4{font-size:13px;font-weight:bold;display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding:0 4px;}
+.kanban-col h4 .count{background:#E2E8F0;color:var(--text-muted);border-radius:20px;padding:1px 8px;font-size:11px;}
+.task-card{background:var(--surface);border-radius:10px;padding:12px;margin-bottom:10px;box-shadow:var(--shadow);cursor:grab;border-left:3px solid var(--primary);transition:transform .1s;}
+.task-card:hover{transform:translateY(-1px);}
+.task-card.dragging{opacity:.4;}
+.task-card .t-title{font-size:13.5px;font-weight:bold;margin-bottom:8px;line-height:1.4;}
+.task-card .t-meta{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--text-muted);}
+.task-card .t-due{display:flex;align-items:center;gap:4px;}
+.task-card .t-due.overdue{color:var(--danger);font-weight:bold;}
+.mini-avatar{width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:bold;}
+.add-task-btn{width:100%;padding:8px;border:1.5px dashed #CBD5E1;background:transparent;border-radius:8px;color:var(--text-muted);cursor:pointer;font-size:12px;}
+.add-task-btn:hover{border-color:var(--primary);color:var(--primary);}
+
+/* Calendar */
+.cal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;}
+.cal-dow{text-align:center;font-size:12px;font-weight:bold;color:var(--text-muted);padding:6px 0;}
+.cal-cell{background:var(--surface);border:1px solid var(--border);border-radius:8px;min-height:90px;padding:6px;font-size:11px;}
+.cal-cell.empty{background:transparent;border:none;}
+.cal-cell .dnum{font-weight:bold;color:var(--text-muted);margin-bottom:4px;}
+.cal-cell.today{border-color:var(--primary);border-width:2px;}
+.cal-cell.today .dnum{color:var(--primary);}
+.cal-task{background:var(--primary-light);color:var(--primary-dark);border-radius:5px;padding:2px 6px;margin-bottom:3px;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;}
+
+/* Team */
+.team-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;}
+.team-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;display:flex;align-items:center;gap:12px;box-shadow:var(--shadow);}
+.team-card .info h4{font-size:14px;}
+.team-card .info p{font-size:12px;color:var(--text-muted);}
+.status-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:5px;}
+.status-active{background:var(--success);}
+.status-invited{background:var(--warning);}
+
+/* Modal */
+.modal-backdrop{
+  display:none;position:fixed;inset:0;background:rgba(15,23,42,.5);
+  align-items:center;justify-content:center;z-index:1000;padding:16px;
+}
+.modal-backdrop.show{display:flex;}
+.modal{background:var(--surface);border-radius:16px;width:100%;max-width:460px;padding:26px;box-shadow:var(--shadow-lg);max-height:90vh;overflow-y:auto;}
+.modal h3{font-size:17px;margin-bottom:18px;}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;}
+.field select, .field textarea{width:100%;padding:11px 14px;border:1.5px solid var(--border);border-radius:10px;}
+.field textarea{resize:vertical;min-height:70px;}
+.close-x{position:absolute;top:18px;right:18px;background:none;border:none;font-size:18px;cursor:pointer;color:var(--text-muted);}
+.modal{position:relative;}
+
+/* Comments */
+.comment{padding:10px 0;border-bottom:1px solid var(--border);font-size:13px;}
+.comment .c-head{display:flex;justify-content:space-between;font-weight:bold;font-size:12px;margin-bottom:3px;}
+.comment .c-time{color:var(--text-muted);font-weight:normal;}
+
+/* Toast */
+#toast{position:fixed;bottom:24px;right:24px;z-index:2000;display:flex;flex-direction:column;gap:8px;}
+.toast-item{background:var(--text);color:#fff;padding:12px 18px;border-radius:10px;font-size:13px;box-shadow:var(--shadow-lg);animation:slideIn .2s ease;}
+.toast-item.success{background:var(--success);}
+.toast-item.error{background:var(--danger);}
+@keyframes slideIn{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+
+.empty-state{text-align:center;padding:50px 20px;color:var(--text-muted);}
+.empty-state .ic{font-size:40px;margin-bottom:10px;}
+.loading{display:flex;align-items:center;justify-content:center;padding:60px;color:var(--text-muted);}
+.spinner{width:22px;height:22px;border:3px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:spin .7s linear infinite;margin-right:10px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* Mobile */
+@media (max-width:900px){
+  .sidebar{position:fixed;left:-250px;top:0;bottom:0;z-index:900;transition:left .2s;box-shadow:var(--shadow-lg);}
+  .sidebar.open{left:0;}
+  .hamburger{display:block;}
+  .stat-grid{grid-template-columns:repeat(2,1fr);}
+  .dash-grid{grid-template-columns:1fr;}
+  .content{padding:16px;}
+  .topbar{padding:14px 16px;}
+}
+@media (max-width:520px){
+  .stat-grid{grid-template-columns:1fr 1fr;}
+  .kanban-col{min-width:82vw;width:82vw;}
+}
+</style>
+</head>
+<body>
+
+<!-- ============ AUTH SCREEN ============ -->
+<div id="authScreen">
+  <div class="auth-card">
+    <div class="auth-logo"><div class="dot">T</div><span>TaskFlow</span></div>
+    <h2 id="authSubtitle">เข้าสู่ระบบเพื่อจัดการงานทีมของคุณ</h2>
+    <div class="auth-error" id="authError"></div>
+
+    <div id="loginForm">
+      <div class="field"><label>อีเมล</label><input type="email" id="loginEmail" placeholder="you@example.com"></div>
+      <div class="field"><label>รหัสผ่าน</label><input type="password" id="loginPassword" placeholder="••••••••"></div>
+      <button class="btn btn-primary" onclick="doLogin()">เข้าสู่ระบบ</button>
+      <div class="auth-switch">ยังไม่มีบัญชี? <a onclick="toggleAuth('register')">สมัครสมาชิก</a></div>
+      <div class="auth-hint">🔑 บัญชีทดสอบ: admin@example.com / admin123<br>(สร้างโดยอัตโนมัติเมื่อรัน setupSheets() ครั้งแรก)</div>
+    </div>
+
+    <div id="registerForm" style="display:none;">
+      <div class="field"><label>ชื่อ-นามสกุล</label><input type="text" id="regName" placeholder="ชื่อของคุณ"></div>
+      <div class="field"><label>อีเมล</label><input type="email" id="regEmail" placeholder="you@example.com"></div>
+      <div class="field"><label>รหัสผ่าน</label><input type="password" id="regPassword" placeholder="อย่างน้อย 6 ตัวอักษร"></div>
+      <button class="btn btn-primary" onclick="doRegister()">สร้างบัญชี</button>
+      <div class="auth-switch">มีบัญชีอยู่แล้ว? <a onclick="toggleAuth('login')">เข้าสู่ระบบ</a></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MAIN APP ============ -->
+<div id="app">
+<div class="shell">
+  <div class="sidebar" id="sidebar">
+    <div class="brand"><div class="dot">T</div><span>TaskFlow</span></div>
+
+    <div class="nav-item active" data-view="dashboard" onclick="switchView('dashboard')"><span class="ic">📊</span> Dashboard</div>
+    <div class="nav-item" data-view="boards" onclick="switchView('boards')"><span class="ic">🗂️</span> บอร์ดทั้งหมด</div>
+    <div class="nav-item" data-view="calendar" onclick="switchView('calendar')"><span class="ic">📅</span> ปฏิทิน</div>
+    <div class="nav-item" data-view="team" onclick="switchView('team')"><span class="ic">👥</span> ทีมงาน</div>
+    <div class="nav-item" data-view="settings" onclick="switchView('settings')"><span class="ic">⚙️</span> ตั้งค่า</div>
+
+    <div class="nav-section">บอร์ดของฉัน</div>
+    <div id="sidebarBoards"></div>
+
+    <div class="sidebar-footer">
+      <div class="user-chip" onclick="switchView('settings')">
+        <div class="avatar" id="sbAvatar">?</div>
+        <div class="info"><div class="name" id="sbName">-</div><div class="role" id="sbRole">-</div></div>
+      </div>
+      <button class="btn btn-outline btn-sm" style="width:100%;margin-top:8px;" onclick="logout()">ออกจากระบบ</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="topbar">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <button class="hamburger" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+        <div>
+          <h1 id="pageTitle">Dashboard</h1>
+          <div class="sub" id="pageSub">ภาพรวมงานทั้งหมดของคุณ</div>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="openInviteModal()">+ เชิญเพื่อนร่วมทีม</button>
+    </div>
+    <div class="content" id="content">
+      <div class="loading"><div class="spinner"></div> กำลังโหลด...</div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ============ MODALS ============ -->
+<div class="modal-backdrop" id="taskModalBackdrop">
+  <div class="modal">
+    <button class="close-x" onclick="closeModal('taskModalBackdrop')">✕</button>
+    <h3 id="taskModalTitle">เพิ่มงานใหม่</h3>
+    <input type="hidden" id="taskId">
+    <div class="field"><label>ชื่องาน</label><input type="text" id="taskTitle" placeholder="เช่น ออกแบบหน้า Landing Page"></div>
+    <div class="field"><label>รายละเอียด</label><textarea id="taskDesc" placeholder="รายละเอียดเพิ่มเติม (ไม่บังคับ)"></textarea></div>
+    <div style="display:flex;gap:12px;">
+      <div class="field" style="flex:1;"><label>ผู้รับผิดชอบ</label><select id="taskAssignee"></select></div>
+      <div class="field" style="flex:1;"><label>ความสำคัญ</label>
+        <select id="taskPriority"><option value="Low">ต่ำ</option><option value="Normal" selected>ปานกลาง</option><option value="High">สูง</option></select>
+      </div>
+    </div>
+    <div style="display:flex;gap:12px;">
+      <div class="field" style="flex:1;"><label>วันครบกำหนด</label><input type="date" id="taskDue"></div>
+      <div class="field" style="flex:1;"><label>สถานะ</label>
+        <select id="taskStatus"><option value="Todo">To Do</option><option value="InProgress">In Progress</option><option value="Review">Review</option><option value="Done">Done</option></select>
+      </div>
+    </div>
+    <div id="commentsSection" style="display:none;">
+      <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;">
+      <label style="font-size:13px;color:var(--text-muted);font-weight:bold;">ความคิดเห็น</label>
+      <div id="commentsList" style="margin:10px 0;max-height:150px;overflow-y:auto;"></div>
+      <div style="display:flex;gap:8px;">
+        <input type="text" id="newComment" placeholder="แสดงความคิดเห็น..." style="flex:1;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;">
+        <button class="btn btn-outline btn-sm" onclick="submitComment()">ส่ง</button>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline btn-sm" id="taskDeleteBtn" style="display:none;color:var(--danger);" onclick="deleteTaskConfirm()">ลบงาน</button>
+      <button class="btn btn-outline btn-sm" onclick="closeModal('taskModalBackdrop')">ยกเลิก</button>
+      <button class="btn btn-primary btn-sm" onclick="saveTask()">บันทึกงาน</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="boardModalBackdrop">
+  <div class="modal">
+    <button class="close-x" onclick="closeModal('boardModalBackdrop')">✕</button>
+    <h3>สร้างบอร์ดใหม่</h3>
+    <div class="field"><label>ชื่อบอร์ด</label><input type="text" id="boardName" placeholder="เช่น แผนการตลาด Q3"></div>
+    <div class="field"><label>รายละเอียด</label><textarea id="boardDesc" placeholder="อธิบายเป้าหมายของบอร์ดนี้"></textarea></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline btn-sm" onclick="closeModal('boardModalBackdrop')">ยกเลิก</button>
+      <button class="btn btn-primary btn-sm" onclick="saveBoard()">สร้างบอร์ด</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="inviteModalBackdrop">
+  <div class="modal">
+    <button class="close-x" onclick="closeModal('inviteModalBackdrop')">✕</button>
+    <h3>เชิญเพื่อนร่วมทีม</h3>
+    <div class="field"><label>อีเมลผู้ที่ต้องการเชิญ</label><input type="email" id="inviteEmail" placeholder="colleague@example.com"></div>
+    <div class="field"><label>เชิญเข้าบอร์ด (ไม่บังคับ)</label><select id="inviteBoardSelect"><option value="">-- ไม่ระบุ --</option></select></div>
+    <div class="auth-hint">ผู้ถูกเชิญจะได้รับบัญชีชั่วคราว และสามารถสมัคร/ตั้งรหัสผ่านด้วยอีเมลเดียวกันเพื่อเปิดใช้งานบัญชี</div>
+    <div class="modal-actions">
+      <button class="btn btn-outline btn-sm" onclick="closeModal('inviteModalBackdrop')">ยกเลิก</button>
+      <button class="btn btn-primary btn-sm" onclick="submitInvite()">ส่งคำเชิญ</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ============================================================
+   CONFIG — วางลิงก์ Web App ที่ได้จากการ Deploy Google Apps Script
+   ============================================================ */
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyowR4UEUKtBkROAu9Sg7u484_p8l2zdkATuLIR6rVkd4TP9iM0HAeHESAgo3G8aw1A/exec';
+
+/* ============ STATE ============ */
+let state = {
+  user: JSON.parse(localStorage.getItem('tf_user') || 'null'),
+  users: [],
+  boards: [],
+  currentBoard: null,
+  tasks: [],
+  view: 'dashboard',
+  chart: null,
+  activeTaskId: null
+};
+
+const STATUS_LABELS = {Todo:'To Do', InProgress:'In Progress', Review:'Review', Done:'Done'};
+const STATUS_ORDER = ['Todo','InProgress','Review','Done'];
+const PRIORITY_LABELS = {Low:'ต่ำ', Normal:'ปานกลาง', High:'สูง'};
+
+/* ============ API WRAPPER ============ */
+async function api(action, params = {}, method = 'POST') {
+  if (APPS_SCRIPT_URL.includes('YOUR_DEPLOYMENT_ID')) {
+    toast('⚠️ ยังไม่ได้ตั้งค่า APPS_SCRIPT_URL ในไฟล์ index.html', 'error');
+    throw new Error('APPS_SCRIPT_URL not configured');
+  }
+  let res;
+  if (method === 'GET') {
+    const qs = new URLSearchParams({ action, ...params }).toString();
+    res = await fetch(`${APPS_SCRIPT_URL}?${qs}`, { method: 'GET' });
+  } else {
+    res = await fetch(APPS_SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action, ...params })
+    });
+  }
+  const json = await res.json();
+  if (!json.ok) throw new Error(json.error || 'เกิดข้อผิดพลาด');
+  return json.data;
+}
+
+/* ============ TOAST ============ */
+function toast(msg, type = '') {
+  const el = document.createElement('div');
+  el.className = 'toast-item ' + type;
+  el.textContent = msg;
+  document.getElementById('toast').appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+/* ============ AUTH ============ */
+function toggleAuth(mode) {
+  document.getElementById('loginForm').style.display = mode === 'login' ? 'block' : 'none';
+  document.getElementById('registerForm').style.display = mode === 'register' ? 'block' : 'none';
+  document.getElementById('authSubtitle').textContent = mode === 'login' ? 'เข้าสู่ระบบเพื่อจัดการงานทีมของคุณ' : 'สร้างบัญชีใหม่เพื่อเริ่มต้นใช้งาน';
+  document.getElementById('authError').style.display = 'none';
+}
+
+function showAuthError(msg) {
+  const el = document.getElementById('authError');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+async function doLogin() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  if (!email || !password) return showAuthError('กรุณากรอกอีเมลและรหัสผ่าน');
+  try {
+    const user = await api('login', { email, password });
+    state.user = user;
+    localStorage.setItem('tf_user', JSON.stringify(user));
+    startApp();
+  } catch (e) { showAuthError(e.message); }
+}
+
+async function doRegister() {
+  const name = document.getElementById('regName').value.trim();
+  const email = document.getElementById('regEmail').value.trim();
+  const password = document.getElementById('regPassword').value;
+  if (!name || !email || password.length < 6) return showAuthError('กรุณากรอกข้อมูลให้ครบ (รหัสผ่านอย่างน้อย 6 ตัวอักษร)');
+  try {
+    const user = await api('register', { name, email, password });
+    state.user = user;
+    localStorage.setItem('tf_user', JSON.stringify(user));
+    startApp();
+  } catch (e) { showAuthError(e.message); }
+}
+
+function logout() {
+  localStorage.removeItem('tf_user');
+  state.user = null;
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('authScreen').style.display = 'flex';
+}
+
+/* ============ APP BOOTSTRAP ============ */
+async function startApp() {
+  document.getElementById('authScreen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  document.getElementById('sbName').textContent = state.user.name;
+  document.getElementById('sbRole').textContent = state.user.role === 'Admin' ? 'ผู้ดูแลระบบ' : 'สมาชิก';
+  document.getElementById('sbAvatar').textContent = initials(state.user.name);
+
+  try {
+    const [users, boards] = await Promise.all([
+      api('listUsers', {}, 'GET'),
+      api('listBoards', { userId: state.user.userId }, 'GET')
+    ]);
+    state.users = users;
+    state.boards = boards;
+    renderSidebarBoards();
+    switchView('dashboard');
+  } catch (e) {
+    document.getElementById('content').innerHTML = `<div class="empty-state"><div class="ic">⚠️</div><p>${e.message}</p></div>`;
+  }
+}
+
+function initials(name) {
+  return (name || '?').trim().split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
+}
+
+/* ============ NAVIGATION ============ */
+function switchView(view, boardId) {
+  state.view = view;
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.view === view));
+  document.getElementById('sidebar').classList.remove('open');
+
+  const titles = {
+    dashboard: ['Dashboard', 'ภาพรวมงานทั้งหมดของคุณ'],
+    boards: ['บอร์ดทั้งหมด', 'จัดการโปรเจกต์และบอร์ดของทีม'],
+    kanban: [state.currentBoard ? state.currentBoard.Name : 'Kanban Board', 'ลากการ์ดเพื่อเปลี่ยนสถานะงาน'],
+    calendar: ['ปฏิทิน', 'ดูงานทั้งหมดตามวันครบกำหนด'],
+    team: ['ทีมงาน', 'สมาชิกทั้งหมดในองค์กร'],
+    settings: ['ตั้งค่า', 'จัดการบัญชีและการแจ้งเตือน LINE']
+  };
+  document.getElementById('pageTitle').textContent = titles[view][0];
+  document.getElementById('pageSub').textContent = titles[view][1];
+
+  if (view === 'dashboard') renderDashboard();
+  else if (view === 'boards') renderBoards();
+  else if (view === 'kanban') renderKanbanView(boardId);
+  else if (view === 'calendar') renderCalendar();
+  else if (view === 'team') renderTeam();
+  else if (view === 'settings') renderSettings();
+}
+
+function renderSidebarBoards() {
+  const el = document.getElementById('sidebarBoards');
+  const colors = ['#4F46E5','#06B6D4','#10B981','#F59E0B','#EF4444','#8B5CF6'];
+  el.innerHTML = state.boards.map((b, i) => `
+    <div class="board-pill ${state.currentBoard && state.currentBoard.BoardID === b.BoardID ? 'active' : ''}" onclick="switchView('kanban','${b.BoardID}')">
+      <div class="board-dot" style="background:${colors[i % colors.length]}"></div>${escapeHtml(b.Name)}
+    </div>`).join('') || `<div style="font-size:12px;color:var(--text-muted);padding:6px 12px;">ยังไม่มีบอร์ด</div>`;
+}
+
+/* ============ DASHBOARD ============ */
+async function renderDashboard() {
+  const content = document.getElementById('content');
+  content.innerHTML = `<div class="loading"><div class="spinner"></div> กำลังโหลด...</div>`;
+  try {
+    const stats = await api('dashboardStats', { userId: state.user.userId }, 'GET');
+    const allTasks = await api('listTasks', {}, 'GET');
+    const dueSoonList = allTasks.filter(t => {
+      if (!t.DueDate || t.Status === 'Done') return false;
+      const diff = (new Date(t.DueDate) - new Date()) / 86400000;
+      return diff >= -30 && diff <= 3;
+    }).sort((a,b) => new Date(a.DueDate) - new Date(b.DueDate)).slice(0, 6);
+
+    content.innerHTML = `
+      <div class="stat-grid">
+        <div class="stat-card c1"><div class="label">งานทั้งหมด</div><div class="value">${stats.total}</div></div>
+        <div class="stat-card c2"><div class="label">เสร็จสมบูรณ์</div><div class="value">${stats.completed}</div></div>
+        <div class="stat-card c3"><div class="label">ใกล้ครบกำหนด</div><div class="value">${stats.dueSoon}</div></div>
+        <div class="stat-card c4"><div class="label">เลยกำหนด</div><div class="value">${stats.overdue}</div></div>
+      </div>
+      <div class="dash-grid">
+        <div class="panel">
+          <h3>งานที่ใกล้ครบกำหนด</h3>
+          ${dueSoonList.length ? dueSoonList.map(t => `
+            <div class="due-item">
+              <div>${escapeHtml(t.Title)}</div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <span class="badge badge-${(t.Status||'').toLowerCase()}">${STATUS_LABELS[t.Status] || t.Status}</span>
+                <span style="color:${new Date(t.DueDate) < new Date() ? 'var(--danger)' : 'var(--text-muted)'};font-weight:bold;">${formatDate(t.DueDate)}</span>
+              </div>
+            </div>`).join('') : `<div class="empty-state"><div class="ic">✅</div><p>ไม่มีงานใกล้ครบกำหนด</p></div>`}
+        </div>
+        <div class="panel">
+          <h3>สถานะงานทั้งหมด</h3>
+          <canvas id="statusChart" height="220"></canvas>
+        </div>
+      </div>`;
+
+    const ctx = document.getElementById('statusChart');
+    if (state.chart) state.chart.destroy();
+    state.chart = new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels: STATUS_ORDER.map(s => STATUS_LABELS[s]),
+        datasets: [{
+          data: STATUS_ORDER.map(s => stats.byStatus[s] || 0),
+          backgroundColor: ['#94A3B8','#3B82F6','#F59E0B','#10B981'],
+          borderWidth: 0
+        }]
+      },
+      options: { plugins: { legend: { position: 'bottom', labels: { font: { family: 'Tahoma' } } } } }
+    });
+  } catch (e) {
+    content.innerHTML = `<div class="empty-state"><div class="ic">⚠️</div><p>${e.message}</p></div>`;
+  }
+}
+
+/* ============ BOARDS ============ */
+function renderBoards() {
+  const content = document.getElementById('content');
+  const icons = ['🚀','📈','🎯','💡','🛠️','📦'];
+  content.innerHTML = `<div class="boards-grid">
+    ${state.boards.map((b,i) => `
+      <div class="board-card" onclick="switchView('kanban','${b.BoardID}')">
+        <div class="bicon">${icons[i % icons.length]}</div>
+        <h4>${escapeHtml(b.Name)}</h4>
+        <p>${escapeHtml(b.Description || 'ไม่มีคำอธิบาย')}</p>
+      </div>`).join('')}
+    <div class="board-card new" onclick="openBoardModal()"><div style="font-size:26px;">+</div><div>สร้างบอร์ดใหม่</div></div>
+  </div>`;
+}
+
+function openBoardModal() {
+  document.getElementById('boardName').value = '';
+  document.getElementById('boardDesc').value = '';
+  document.getElementById('boardModalBackdrop').classList.add('show');
+}
+
+async function saveBoard() {
+  const name = document.getElementById('boardName').value.trim();
+  if (!name) return toast('กรุณากรอกชื่อบอร์ด', 'error');
+  try {
+    await api('createBoard', { name, description: document.getElementById('boardDesc').value, ownerId: state.user.userId, members: [state.user.userId] });
+    toast('สร้างบอร์ดสำเร็จ', 'success');
+    closeModal('boardModalBackdrop');
+    state.boards = await api('listBoards', { userId: state.user.userId }, 'GET');
+    renderSidebarBoards();
+    renderBoards();
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+/* ============ KANBAN ============ */
+async function renderKanbanView(boardId) {
+  if (boardId) state.currentBoard = state.boards.find(b => b.BoardID === boardId);
+  if (!state.currentBoard) { switchView('boards'); return; }
+  document.getElementById('pageTitle').textContent = state.currentBoard.Name;
+  renderSidebarBoards();
+
+  const content = document.getElementById('content');
+  content.innerHTML = `<div class="loading"><div class="spinner"></div> กำลังโหลดงาน...</div>`;
+  try {
+    state.tasks = await api('listTasks', { boardId: state.currentBoard.BoardID }, 'GET');
+    drawKanban();
+  } catch (e) {
+    content.innerHTML = `<div class="empty-state"><div class="ic">⚠️</div><p>${e.message}</p></div>`;
+  }
+}
+
+function drawKanban() {
+  const content = document.getElementById('content');
+  content.innerHTML = `
+    <div class="kanban-toolbar">
+      <div style="font-size:13px;color:var(--text-muted);">${escapeHtml(state.currentBoard.Description || '')}</div>
+      <button class="btn btn-primary btn-sm" onclick="openTaskModal(null,'Todo')">+ เพิ่มงาน</button>
+    </div>
+    <div class="kanban" id="kanbanBoard">
+      ${STATUS_ORDER.map(status => `
+        <div class="kanban-col" data-status="${status}" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event,'${status}')">
+          <h4>${STATUS_LABELS[status]} <span class="count">${state.tasks.filter(t=>t.Status===status).length}</span></h4>
+          <div class="col-cards">
+            ${state.tasks.filter(t => t.Status === status).map(taskCardHtml).join('')}
+          </div>
+          <button class="add-task-btn" onclick="openTaskModal(null,'${status}')">+ เพิ่มงาน</button>
+        </div>`).join('')}
+    </div>`;
+}
+
+function taskCardHtml(t) {
+  const assignee = state.users.find(u => u.userId === t.AssigneeID);
+  const overdue = t.DueDate && new Date(t.DueDate) < new Date() && t.Status !== 'Done';
+  return `
+    <div class="task-card" draggable="true" ondragstart="onDragStart(event,'${t.TaskID}')" ondragend="onDragEnd(event)" onclick="openTaskModal('${t.TaskID}')">
+      <div class="t-title">${escapeHtml(t.Title)}</div>
+      <div class="t-meta">
+        <span class="badge badge-${(t.Priority||'normal').toLowerCase()}">${PRIORITY_LABELS[t.Priority] || t.Priority}</span>
+        ${t.DueDate ? `<span class="t-due ${overdue?'overdue':''}">📅 ${formatDate(t.DueDate)}</span>` : '<span></span>'}
+        ${assignee ? `<span class="mini-avatar" title="${escapeHtml(assignee.name)}">${initials(assignee.name)}</span>` : ''}
+      </div>
+    </div>`;
+}
+
+let draggedTaskId = null;
+function onDragStart(e, taskId) { draggedTaskId = taskId; e.target.classList.add('dragging'); }
+function onDragEnd(e) { e.target.classList.remove('dragging'); }
+function onDragOver(e) { e.preventDefault(); e.currentTarget.classList.add('drag-over'); }
+function onDragLeave(e) { e.currentTarget.classList.remove('drag-over'); }
+async function onDrop(e, newStatus) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('drag-over');
+  const task = state.tasks.find(t => t.TaskID === draggedTaskId);
+  if (!task || task.Status === newStatus) return;
+  task.Status = newStatus;
+  drawKanban();
+  try {
+    await api('updateTask', { taskId: draggedTaskId, status: newStatus });
+    toast('อัปเดตสถานะงานแล้ว', 'success');
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+/* ============ TASK MODAL ============ */
+function populateAssigneeSelect(selectEl) {
+  selectEl.innerHTML = `<option value="">-- ไม่ระบุ --</option>` +
+    state.users.filter(u => u.status === 'Active').map(u => `<option value="${u.userId}">${escapeHtml(u.name)}</option>`).join('');
+}
+
+function openTaskModal(taskId, defaultStatus) {
+  populateAssigneeSelect(document.getElementById('taskAssignee'));
+  document.getElementById('commentsSection').style.display = taskId ? 'block' : 'none';
+  document.getElementById('taskDeleteBtn').style.display = taskId ? 'inline-block' : 'none';
+  state.activeTaskId = taskId;
+
+  if (taskId) {
+    const t = state.tasks.find(x => x.TaskID === taskId);
+    document.getElementById('taskModalTitle').textContent = 'รายละเอียดงาน';
+    document.getElementById('taskId').value = taskId;
+    document.getElementById('taskTitle').value = t.Title;
+    document.getElementById('taskDesc').value = t.Description || '';
+    document.getElementById('taskAssignee').value = t.AssigneeID || '';
+    document.getElementById('taskPriority').value = t.Priority || 'Normal';
+    document.getElementById('taskDue').value = t.DueDate ? formatDateInput(t.DueDate) : '';
+    document.getElementById('taskStatus').value = t.Status;
+    loadComments(taskId);
+  } else {
+    document.getElementById('taskModalTitle').textContent = 'เพิ่มงานใหม่';
+    document.getElementById('taskId').value = '';
+    document.getElementById('taskTitle').value = '';
+    document.getElementById('taskDesc').value = '';
+    document.getElementById('taskAssignee').value = '';
+    document.getElementById('taskPriority').value = 'Normal';
+    document.getElementById('taskDue').value = '';
+    document.getElementById('taskStatus').value = defaultStatus || 'Todo';
+  }
+  document.getElementById('taskModalBackdrop').classList.add('show');
+}
+
+async function saveTask() {
+  const title = document.getElementById('taskTitle').value.trim();
+  if (!title) return toast('กรุณากรอกชื่องาน', 'error');
+  const payload = {
+    title,
+    description: document.getElementById('taskDesc').value,
+    assigneeId: document.getElementById('taskAssignee').value,
+    priority: document.getElementById('taskPriority').value,
+    dueDate: document.getElementById('taskDue').value,
+    status: document.getElementById('taskStatus').value
+  };
+  try {
+    const taskId = document.getElementById('taskId').value;
+    if (taskId) {
+      await api('updateTask', { taskId, ...payload });
+      toast('บันทึกการเปลี่ยนแปลงแล้ว', 'success');
+    } else {
+      await api('createTask', { ...payload, boardId: state.currentBoard.BoardID, createdBy: state.user.userId });
+      toast('เพิ่มงานใหม่แล้ว', 'success');
+    }
+    closeModal('taskModalBackdrop');
+    state.tasks = await api('listTasks', { boardId: state.currentBoard.BoardID }, 'GET');
+    drawKanban();
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+async function deleteTaskConfirm() {
+  if (!confirm('ต้องการลบงานนี้ใช่หรือไม่?')) return;
+  try {
+    await api('deleteTask', { taskId: state.activeTaskId });
+    toast('ลบงานแล้ว', 'success');
+    closeModal('taskModalBackdrop');
+    state.tasks = await api('listTasks', { boardId: state.currentBoard.BoardID }, 'GET');
+    drawKanban();
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+async function loadComments(taskId) {
+  const list = document.getElementById('commentsList');
+  list.innerHTML = '<div style="font-size:12px;color:var(--text-muted);">กำลังโหลด...</div>';
+  try {
+    const comments = await api('listComments', { taskId }, 'GET');
+    list.innerHTML = comments.length ? comments.map(c => {
+      const u = state.users.find(x => x.userId === c.UserID);
+      return `<div class="comment"><div class="c-head"><span>${escapeHtml(u ? u.name : 'ผู้ใช้')}</span><span class="c-time">${formatDateTime(c.CreatedAt)}</span></div>${escapeHtml(c.Text)}</div>`;
+    }).join('') : '<div style="font-size:12px;color:var(--text-muted);">ยังไม่มีความคิดเห็น</div>';
+  } catch (e) { list.innerHTML = `<div style="color:var(--danger);font-size:12px;">${e.message}</div>`; }
+}
+
+async function submitComment() {
+  const input = document.getElementById('newComment');
+  const text = input.value.trim();
+  if (!text || !state.activeTaskId) return;
+  try {
+    await api('addComment', { taskId: state.activeTaskId, userId: state.user.userId, text });
+    input.value = '';
+    loadComments(state.activeTaskId);
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+/* ============ CALENDAR ============ */
+let calDate = new Date();
+async function renderCalendar() {
+  const content = document.getElementById('content');
+  content.innerHTML = `<div class="loading"><div class="spinner"></div> กำลังโหลด...</div>`;
+  try {
+    const tasks = await api('listTasks', {}, 'GET');
+    drawCalendar(tasks);
+  } catch (e) {
+    content.innerHTML = `<div class="empty-state"><div class="ic">⚠️</div><p>${e.message}</p></div>`;
+  }
+}
+
+function drawCalendar(tasks) {
+  const content = document.getElementById('content');
+  const year = calDate.getFullYear(), month = calDate.getMonth();
+  const monthNames = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const todayStr = new Date().toDateString();
+
+  const tasksByDay = {};
+  tasks.forEach(t => {
+    if (!t.DueDate) return;
+    const d = new Date(t.DueDate);
+    if (d.getFullYear() === year && d.getMonth() === month) {
+      const day = d.getDate();
+      (tasksByDay[day] = tasksByDay[day] || []).push(t);
+    }
+  });
+
+  let cells = '';
+  for (let i = 0; i < firstDay; i++) cells += `<div class="cal-cell empty"></div>`;
+  for (let d = 1; d <= daysInMonth; d++) {
+    const isToday = new Date(year, month, d).toDateString() === todayStr;
+    const dayTasks = tasksByDay[d] || [];
+    cells += `<div class="cal-cell ${isToday ? 'today' : ''}">
+      <div class="dnum">${d}</div>
+      ${dayTasks.slice(0,3).map(t => `<div class="cal-task" onclick='quickOpenTask("${t.TaskID}","${t.BoardID}")' title="${escapeHtml(t.Title)}">${escapeHtml(t.Title)}</div>`).join('')}
+      ${dayTasks.length > 3 ? `<div style="font-size:10px;color:var(--text-muted);">+${dayTasks.length - 3} เพิ่มเติม</div>` : ''}
+    </div>`;
+  }
+
+  content.innerHTML = `
+    <div class="cal-header">
+      <button class="btn btn-outline btn-sm" onclick="calDate.setMonth(calDate.getMonth()-1); renderCalendar();">← ก่อนหน้า</button>
+      <h3>${monthNames[month]} ${year + 543}</h3>
+      <button class="btn btn-outline btn-sm" onclick="calDate.setMonth(calDate.getMonth()+1); renderCalendar();">ถัดไป →</button>
+    </div>
+    <div class="cal-grid">
+      ${['อา','จ','อ','พ','พฤ','ศ','ส'].map(d => `<div class="cal-dow">${d}</div>`).join('')}
+      ${cells}
+    </div>`;
+}
+
+async function quickOpenTask(taskId, boardId) {
+  state.currentBoard = state.boards.find(b => b.BoardID === boardId);
+  if (!state.currentBoard) return toast('ไม่พบบอร์ดของงานนี้', 'error');
+  state.tasks = await api('listTasks', { boardId }, 'GET');
+  openTaskModal(taskId);
+}
+
+/* ============ TEAM ============ */
+function renderTeam() {
+  const content = document.getElementById('content');
+  content.innerHTML = `<div class="team-grid">
+    ${state.users.map(u => `
+      <div class="team-card">
+        <div class="avatar">${initials(u.name)}</div>
+        <div class="info">
+          <h4>${escapeHtml(u.name)}</h4>
+          <p>${escapeHtml(u.email)}</p>
+          <p><span class="status-dot status-${(u.status||'').toLowerCase()}"></span>${u.status === 'Active' ? 'ใช้งานอยู่' : 'รอเปิดใช้งาน'} · ${u.role === 'Admin' ? 'ผู้ดูแลระบบ' : 'สมาชิก'}</p>
+        </div>
+      </div>`).join('')}
+  </div>`;
+}
+
+/* ============ SETTINGS ============ */
+function renderSettings() {
+  const content = document.getElementById('content');
+  content.innerHTML = `
+    <div class="panel" style="max-width:480px;">
+      <h3>ข้อมูลบัญชี</h3>
+      <div class="field"><label>ชื่อ-นามสกุล</label><input type="text" id="settingName" value="${escapeHtml(state.user.name)}"></div>
+      <div class="field"><label>อีเมล</label><input type="email" value="${escapeHtml(state.user.email)}" disabled style="background:#F1F5F9;"></div>
+      <div class="field"><label>LINE Notify Token</label><input type="text" id="settingLineToken" placeholder="วาง Token จาก LINE Notify"></div>
+      <div class="auth-hint">รับ Token ได้ที่ <b>notify-bot.line.me</b> เพื่อรับการแจ้งเตือนงานใหม่และใกล้ครบกำหนดผ่าน LINE โดยอัตโนมัติ</div>
+      <div class="field" style="margin-top:16px;"><label>เปลี่ยนรหัสผ่านใหม่ (เว้นว่างหากไม่เปลี่ยน)</label><input type="password" id="settingPassword" placeholder="รหัสผ่านใหม่"></div>
+      <button class="btn btn-primary" style="margin-top:8px;" onclick="saveSettings()">บันทึกการตั้งค่า</button>
+    </div>`;
+}
+
+async function saveSettings() {
+  try {
+    await api('updateUser', {
+      userId: state.user.userId,
+      name: document.getElementById('settingName').value,
+      lineToken: document.getElementById('settingLineToken').value,
+      password: document.getElementById('settingPassword').value
+    });
+    state.user.name = document.getElementById('settingName').value;
+    localStorage.setItem('tf_user', JSON.stringify(state.user));
+    document.getElementById('sbName').textContent = state.user.name;
+    document.getElementById('sbAvatar').textContent = initials(state.user.name);
+    toast('บันทึกการตั้งค่าแล้ว', 'success');
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+/* ============ INVITE ============ */
+function openInviteModal() {
+  document.getElementById('inviteEmail').value = '';
+  const sel = document.getElementById('inviteBoardSelect');
+  sel.innerHTML = `<option value="">-- ไม่ระบุ --</option>` + state.boards.map(b => `<option value="${b.BoardID}">${escapeHtml(b.Name)}</option>`).join('');
+  document.getElementById('inviteModalBackdrop').classList.add('show');
+}
+
+async function submitInvite() {
+  const email = document.getElementById('inviteEmail').value.trim();
+  if (!email) return toast('กรุณากรอกอีเมล', 'error');
+  try {
+    const res = await api('inviteUser', { email, invitedBy: state.user.userId, boardId: document.getElementById('inviteBoardSelect').value });
+    toast(res.message || 'ส่งคำเชิญแล้ว', 'success');
+    closeModal('inviteModalBackdrop');
+    state.users = await api('listUsers', {}, 'GET');
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+/* ============ HELPERS ============ */
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+function escapeHtml(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function formatDate(d) { const dt = new Date(d); return dt.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }); }
+function formatDateInput(d) { const dt = new Date(d); return dt.toISOString().split('T')[0]; }
+function formatDateTime(d) { const dt = new Date(d); return dt.toLocaleString('th-TH', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }); }
+
+/* click outside modal to close */
+document.querySelectorAll('.modal-backdrop').forEach(el => {
+  el.addEventListener('click', e => { if (e.target === el) el.classList.remove('show'); });
+});
+
+/* ============ INIT ============ */
+if (state.user) { startApp(); }
+</script>
+</body>
+</html>
